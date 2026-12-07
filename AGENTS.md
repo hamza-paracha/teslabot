@@ -10,7 +10,9 @@
 
 ## Gotchas
 
-- workerd rejects `redirect: "error"` in `new Request(...)`. Outbound fetches go through `src/tesla/fetch.ts` (`platformFetch`), and in-process requests use `redirect: "manual"`.
+`tests/conventions.test.ts` fails on a raw `DELETE FROM records`, a `--` comment in a migration, a `fetch` outside `src/tesla/fetch.ts`, and a tool or field name in the plugin skill that the code does not have.
+
+- workerd rejects `redirect: "error"` in `new Request(...)`, so outbound fetches go through `platformFetch` and in-process requests use `redirect: "manual"`.
 - Vehicle reads use the vehicle lock only when refreshing from Tesla. Cache hits must stay lock-free so parallel tool calls don't fail (`tests/performance.test.ts`). Waiters re-check the cache and `refresh_failure` while polling, so a burst shares one Tesla attempt, including when the car is asleep.
 - Telemetry ingest keeps only newer values per stored value (`SignalClock` in `src/telemetry/mapping.ts`, persisted in `telemetry_state.clock`). Signals that write the same field share a clock (`STORED_AS`). Undated records never use arrival time for ordering. Replay fixture: `tests/fixtures/telemetry-drive.json`.
 - The MCP token may POST only to `/api/trips`, `/api/trips/outcome` and `/api/briefings` (`readerWritable` in `src/index.ts`).
@@ -20,7 +22,6 @@
 
 ## Accounts and telemetry
 
-- Records are namespaced per account through `Store` (`acct:<id>:` prefix; the original owner is account `""` with unprefixed keys). Never write raw `DELETE FROM records` SQL; use `store.deleteKeys` / `store.deleteAll`.
-- Migrations run in tests with newlines stripped, so migration SQL must not contain `--` comments.
+- Records are namespaced per account through `Store` (`acct:<id>:` prefix; the original owner is account `""` with unprefixed keys). Delete with `store.deleteKeys` / `store.deleteAll`.
 - Relay tests: `python3 -m venv /tmp/relay-venv && /tmp/relay-venv/bin/pip install pyzmq==27.3.0 && (cd telemetry/container && /tmp/relay-venv/bin/python -m unittest test_relay.py)`.
 - The telemetry Worker bundles with `wrangler deploy --dry-run --containers-rollout=none --config telemetry/wrangler.example.jsonc`; building the image needs Docker.
