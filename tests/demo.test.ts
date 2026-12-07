@@ -75,13 +75,13 @@ describe("round-trip demo (npm run demo)", () => {
     expect(first.plan).toMatchObject({
       assessment: "within_reserve",
       start_percentage: 71,
-      estimated_final_percentage: 31.4,
+      estimated_final_percentage: 24.1,
       data: { cache_hit: false, is_stale: false },
     });
     expect(followUp.upstream.total).toBe(0);
     expect(followUp.plan).toMatchObject({
       trip_id: first.plan.trip_id,
-      minimum_departure_percentage: 69.6,
+      minimum_departure_percentage: 76.9,
       data: { cache_hit: true, is_stale: false },
     });
   });

@@ -98,6 +98,8 @@ export async function tripRoute(
           merged.assessed_start_percentage = result.start_percentage;
           merged.assessed_used_percentage =
             result.rated_battery_used_percentage;
+          merged.assessed_modelled_percentage =
+            result.modelled_battery_used_percentage;
         }
         await store.put("trips", {
           trips: [...live.filter((trip) => trip.id !== merged.id), merged]

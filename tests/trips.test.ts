@@ -159,7 +159,7 @@ describe("trip math", () => {
         .return_distance_km,
     ).toBeNull();
   });
-  it("learns only a conservative consumption factor from comparable trips", () => {
+  it("learns a consumption ratio from comparable trips", () => {
     const outcome = (ratio: number | null, charged = false) =>
       ({
         vehicle_id: id,
@@ -175,7 +175,7 @@ describe("trip math", () => {
     ).toMatchObject({ applied_factor: 1.2, comparable_trips: 3 });
     expect(
       calibration([outcome(0.8), outcome(0.9), outcome(0.85)]).applied_factor,
-    ).toBe(1);
+    ).toBe(0.85);
     const trip = {
       ...plan({ legs: [{ to: "A", distance_km: 100 }] }),
       assessed_start_percentage: 80,

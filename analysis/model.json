@@ -1,0 +1,199 @@
+{
+  "source": "VED (github.com/gsoh/VED), 2 x 2013 Nissan Leaf, Ann Arbor MI, Nov 2017 - Nov 2018",
+  "trips": 431,
+  "heat_below_c": 18.0,
+  "cool_above_c": 25.0,
+  "mild_c": 20.0,
+  "speed_domain_kmh": [15, 90],
+  "temperature_domain_c": [-14, 36],
+  "coefficients": {
+    "base": 91.419,
+    "per_hour": 1058.186,
+    "aero": 105.044,
+    "heat_per_hour": 114.506,
+    "heat_per_km": 1.057,
+    "cool_per_hour": 77.256
+  },
+  "residual_ratio": {
+    "p50": 0.882,
+    "p80": 1.096,
+    "p90": 1.199
+  },
+  "fixtures": [
+    {
+      "temperature_c": -15,
+      "speed_kmh": 10,
+      "factor": 2.7452
+    },
+    {
+      "temperature_c": -15,
+      "speed_kmh": 25,
+      "factor": 2.3257
+    },
+    {
+      "temperature_c": -15,
+      "speed_kmh": 50,
+      "factor": 1.7955
+    },
+    {
+      "temperature_c": -15,
+      "speed_kmh": 80,
+      "factor": 1.4777
+    },
+    {
+      "temperature_c": -15,
+      "speed_kmh": 120,
+      "factor": 1.4082
+    },
+    {
+      "temperature_c": -5,
+      "speed_kmh": 10,
+      "factor": 2.2163
+    },
+    {
+      "temperature_c": -5,
+      "speed_kmh": 25,
+      "factor": 1.924
+    },
+    {
+      "temperature_c": -5,
+      "speed_kmh": 50,
+      "factor": 1.5544
+    },
+    {
+      "temperature_c": -5,
+      "speed_kmh": 80,
+      "factor": 1.3329
+    },
+    {
+      "temperature_c": -5,
+      "speed_kmh": 120,
+      "factor": 1.2845
+    },
+    {
+      "temperature_c": 0,
+      "speed_kmh": 10,
+      "factor": 1.9519
+    },
+    {
+      "temperature_c": 0,
+      "speed_kmh": 25,
+      "factor": 1.7231
+    },
+    {
+      "temperature_c": 0,
+      "speed_kmh": 50,
+      "factor": 1.4339
+    },
+    {
+      "temperature_c": 0,
+      "speed_kmh": 80,
+      "factor": 1.2606
+    },
+    {
+      "temperature_c": 0,
+      "speed_kmh": 120,
+      "factor": 1.2227
+    },
+    {
+      "temperature_c": 10,
+      "speed_kmh": 10,
+      "factor": 1.4231
+    },
+    {
+      "temperature_c": 10,
+      "speed_kmh": 25,
+      "factor": 1.3214
+    },
+    {
+      "temperature_c": 10,
+      "speed_kmh": 50,
+      "factor": 1.1928
+    },
+    {
+      "temperature_c": 10,
+      "speed_kmh": 80,
+      "factor": 1.1158
+    },
+    {
+      "temperature_c": 10,
+      "speed_kmh": 120,
+      "factor": 1.099
+    },
+    {
+      "temperature_c": 20,
+      "speed_kmh": 10,
+      "factor": 1.0
+    },
+    {
+      "temperature_c": 20,
+      "speed_kmh": 25,
+      "factor": 1.0
+    },
+    {
+      "temperature_c": 20,
+      "speed_kmh": 50,
+      "factor": 1.0
+    },
+    {
+      "temperature_c": 20,
+      "speed_kmh": 80,
+      "factor": 1.0
+    },
+    {
+      "temperature_c": 20,
+      "speed_kmh": 120,
+      "factor": 1.0
+    },
+    {
+      "temperature_c": 30,
+      "speed_kmh": 10,
+      "factor": 1.1567
+    },
+    {
+      "temperature_c": 30,
+      "speed_kmh": 25,
+      "factor": 1.1101
+    },
+    {
+      "temperature_c": 30,
+      "speed_kmh": 50,
+      "factor": 1.0556
+    },
+    {
+      "temperature_c": 30,
+      "speed_kmh": 80,
+      "factor": 1.0281
+    },
+    {
+      "temperature_c": 30,
+      "speed_kmh": 120,
+      "factor": 1.0228
+    },
+    {
+      "temperature_c": 35,
+      "speed_kmh": 10,
+      "factor": 1.3134
+    },
+    {
+      "temperature_c": 35,
+      "speed_kmh": 25,
+      "factor": 1.2202
+    },
+    {
+      "temperature_c": 35,
+      "speed_kmh": 50,
+      "factor": 1.1113
+    },
+    {
+      "temperature_c": 35,
+      "speed_kmh": 80,
+      "factor": 1.0562
+    },
+    {
+      "temperature_c": 35,
+      "speed_kmh": 120,
+      "factor": 1.0456
+    }
+  ]
+}

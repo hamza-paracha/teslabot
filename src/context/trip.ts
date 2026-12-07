@@ -4,6 +4,12 @@ import {
   refreshObservation,
   type Observation,
 } from "./observations";
+import {
+  CONSUMPTION_MODEL,
+  conditionFactor,
+  MAX_CONSUMPTION_FACTOR,
+  withinTemperatureDomain,
+} from "./consumption";
 
 export const TRIP_LIMIT = 20;
 export const OUTCOME_LIMIT = 50;
@@ -34,7 +40,12 @@ export const tripPlanSchema = z
     legs: z
       .array(
         z
-          .object({ to: label, distance_km: z.number().positive().max(2500) })
+          .object({
+            to: label,
+            distance_km: z.number().positive().max(2500),
+            // Routed driving time, from the same routing source as the distance.
+            duration_minutes: z.number().positive().max(2880).optional(),
+          })
           .strict(),
       )
       .min(1)
@@ -43,6 +54,8 @@ export const tripPlanSchema = z
     return_distance_km: z.number().positive().max(2500).nullable().optional(),
     reserve_percentage: z.number().min(5).max(50).optional(),
     charging: chargingSchema.nullable().optional(),
+    // Forecast outside temperature for the drive, from the host's weather tool.
+    outside_temperature_c: z.number().min(-50).max(60).nullable().optional(),
   })
   .strict();
 export type TripPlanInput = z.infer<typeof tripPlanSchema>;
@@ -56,13 +69,16 @@ export interface StoredTrip {
   destination: string | null;
   origin: string | null;
   route_source: string | null;
-  legs: Array<{ to: string; distance_km: number }>;
+  legs: Array<{ to: string; distance_km: number; duration_minutes?: number }>;
   return_distance_km: number | null;
   reserve_percentage: number;
   charging: z.infer<typeof chargingSchema> | null;
+  outside_temperature_c?: number | null;
   // Battery and predicted use when the plan was last assessed; used for outcomes.
   assessed_start_percentage: number | null;
   assessed_used_percentage: number | null;
+  // Rated use scaled for temperature and speed; absent on trips saved before the model.
+  assessed_modelled_percentage?: number | null;
 }
 
 export const outcomeSchema = z
@@ -82,6 +98,8 @@ export interface TripOutcome {
   start_percentage: number;
   actual_end_percentage: number;
   predicted_used_percentage: number;
+  // What the conditions model predicted before any learned correction.
+  modelled_used_percentage?: number;
   actual_used_percentage: number;
   error_percentage_points: number;
   consumption_ratio: number | null;
@@ -117,12 +135,17 @@ export function mergeTrip(
     return_distance_km: pick("return_distance_km", null),
     reserve_percentage: pick("reserve_percentage", 20),
     charging: pick("charging", null),
+    outside_temperature_c: pick("outside_temperature_c", null),
     assessed_start_percentage: previous?.assessed_start_percentage ?? null,
     assessed_used_percentage: previous?.assessed_used_percentage ?? null,
+    assessed_modelled_percentage:
+      previous?.assessed_modelled_percentage ?? null,
   };
 }
 
-// Median ratio of actual to predicted battery use over comparable past trips.
+// Median ratio of actual to modelled battery use over comparable past trips.
+// The ratio may fall below 1 so a car that beats the conditions model can pull
+// its correction back; assessTrip still never predicts less than rated use.
 export function calibration(outcomes: TripOutcome[]) {
   const ratios = outcomes
     .filter((item) => !item.charged_during_trip && item.consumption_ratio)
@@ -137,8 +160,7 @@ export function calibration(outcomes: TripOutcome[]) {
   return {
     comparable_trips: ratios.length,
     learned_consumption_ratio: median === null ? null : round(median, 3),
-    // Only ever make the estimate more conservative than Tesla's reported range.
-    applied_factor: ready ? round(Math.min(2, Math.max(1, median)), 3) : 1,
+    applied_factor: ready ? round(Math.min(2, Math.max(0.5, median)), 3) : 1,
     status: ready
       ? "applied"
       : `needs_${CALIBRATION_MIN_OUTCOMES}_comparable_trips`,
@@ -182,14 +204,62 @@ export function assessTrip(
   const calibrated = calibration(
     outcomes.filter((item) => item.vehicle_id === trip.vehicle_id),
   );
-  const perKm = fresh ? (battery! / range!) * calibrated.applied_factor : null;
-  let cumulative = 0;
+  const rated = fresh ? battery! / range! : null;
+  // The caller's forecast wins; otherwise the car's own outside sensor, when fresh.
+  const sensor =
+    fresh && current!.data.sections?.climate?.is_stale === false
+      ? current!.climate.exterior_c
+      : null;
+  const temperature = trip.outside_temperature_c ?? sensor;
+  const temperatureSource =
+    temperature === null
+      ? null
+      : trip.outside_temperature_c != null
+        ? "supplied_by_caller"
+        : "vehicle_outside_sensor";
+  // Only ever more conservative than Tesla's reported range, learned ratio included.
+  const factorFor = (leg: {
+    distance_km: number;
+    duration_minutes?: number;
+  }) => {
+    const speed = leg.duration_minutes
+      ? leg.distance_km / (leg.duration_minutes / 60)
+      : null;
+    const conditions =
+      temperature === null ? 1 : conditionFactor(temperature, speed);
+    return {
+      speed,
+      conditions,
+      total: Math.min(
+        MAX_CONSUMPTION_FACTOR,
+        Math.max(1, conditions * calibrated.applied_factor),
+      ),
+    };
+  };
+  let cumulative = 0,
+    usedSoFar = 0,
+    modelledSoFar = 0;
   const legResults = legs.map((leg) => {
+    const factor = factorFor(leg);
     cumulative += leg.distance_km;
-    const arrival = perKm === null ? null : battery! - cumulative * perKm;
+    if (rated !== null) {
+      usedSoFar += leg.distance_km * rated * factor.total;
+      modelledSoFar +=
+        leg.distance_km *
+        rated *
+        Math.min(MAX_CONSUMPTION_FACTOR, factor.conditions);
+    }
+    const arrival = rated === null ? null : battery! - usedSoFar;
     return {
       to: leg.to,
       distance_km: leg.distance_km,
+      ...(leg.duration_minutes
+        ? {
+            duration_minutes: leg.duration_minutes,
+            average_speed_kmh: round(factor.speed!),
+          }
+        : {}),
+      consumption_factor: rated === null ? null : round(factor.total, 3),
       cumulative_km: round(cumulative),
       estimated_arrival_percentage:
         arrival === null ? null : round(Math.max(0, arrival)),
@@ -198,7 +268,11 @@ export function assessTrip(
       beyond_reported_range: arrival === null ? null : arrival < 0,
     };
   });
-  const used = perKm === null ? null : total * perKm;
+  const used = rated === null ? null : usedSoFar;
+  // Average over the whole route; used to turn charge gained into extra range.
+  const perKm = used === null ? null : used / total;
+  const cautiousFinal =
+    used === null ? null : battery! - used * CONSUMPTION_MODEL.residual_p80;
   const final = used === null ? null : battery! - used;
   const required = used === null ? null : trip.reserve_percentage + used;
   const shortfall = required === null ? null : Math.max(0, required - battery!);
@@ -271,8 +345,28 @@ export function assessTrip(
     estimated_final_percentage:
       final === null ? null : round(Math.max(0, final)),
     estimated_battery_used_percentage: used === null ? null : round(used),
+    // One trip in five in the evaluation used more than this margin allows for.
+    cautious_final_percentage:
+      cautiousFinal === null ? null : round(Math.max(0, cautiousFinal)),
+    margin:
+      cautiousFinal === null || shortfall! > 0
+        ? null
+        : cautiousFinal >= trip.reserve_percentage
+          ? "comfortable"
+          : "tight",
     rated_battery_used_percentage:
-      perKm === null ? null : round((total * battery!) / range!, 2),
+      rated === null ? null : round(total * rated, 2),
+    modelled_battery_used_percentage:
+      rated === null ? null : round(modelledSoFar, 2),
+    conditions: {
+      outside_temperature_c: temperature,
+      temperature_source: temperatureSource,
+      applied: rated !== null && temperature !== null,
+      consumption_factor:
+        rated === null || !total ? null : round(used! / (total * rated), 3),
+      within_validated_range:
+        temperature === null ? null : withinTemperatureDomain(temperature),
+    },
     minimum_departure_percentage: required === null ? null : round(required),
     shortfall_percentage: shortfall === null ? null : round(shortfall),
     charging,
@@ -288,6 +382,18 @@ export function assessTrip(
             "A fresh battery reading with Tesla's range estimate is required; the car may be asleep. No assessment was made.",
           ]
         : []),
+      ...(fresh && legs.length && temperature === null
+        ? [
+            "Supply outside_temperature_c from the host's weather tool; without it the estimate assumes mild weather.",
+          ]
+        : []),
+      ...(fresh &&
+      temperature !== null &&
+      legs.some((leg) => !leg.duration_minutes)
+        ? [
+            "Supply duration_minutes per leg from the routing tool; heating and cooling cost more per km on slow drives.",
+          ]
+        : []),
       ...(fresh && shortfall! > 0 && !trip.charging
         ? [
             "Supply usable battery capacity and charger power to estimate how long to charge.",
@@ -295,10 +401,17 @@ export function assessTrip(
         : []),
     ],
     assumptions: [
-      "Battery use is linear in Tesla's reported range" +
-        (calibrated.applied_factor > 1
-          ? `, increased by a learned factor of ${calibrated.applied_factor} from this car's recorded trips.`
-          : "."),
+      "Battery use starts from Tesla's reported range and is never estimated below it.",
+      ...(temperature !== null
+        ? [
+            `Scaled for ${temperature} C outside (${temperatureSource === "supplied_by_caller" ? "supplied forecast" : "the car's outside sensor"}) with a model fitted on recorded trips of another EV; this car's own recorded trips correct it.`,
+          ]
+        : []),
+      ...(calibrated.status === "applied"
+        ? [
+            `Multiplied by ${calibrated.applied_factor}, the median of actual to modelled use over this car's recorded trips.`,
+          ]
+        : []),
       "Leg distances come from the caller's routing source; no charging between legs.",
       ...(trip.charging
         ? [
@@ -307,7 +420,7 @@ export function assessTrip(
         : []),
     ],
     limitations: [
-      "This is an estimate, not a reachability guarantee. Weather, speed, elevation, cabin heating and detours change consumption.",
+      "This is an estimate, not a reachability guarantee. Wind, rain, elevation, driving style, a cold-soaked battery and detours change consumption beyond what the temperature and speed model covers.",
       "Planning only: no destination is sent to the car and no charging is started.",
     ],
     actions_executed: false,
@@ -344,8 +457,9 @@ export function recordOutcome(
     trip.legs.reduce((sum, leg) => sum + leg.distance_km, 0) +
     (trip.return_distance_km ?? 0);
   const actual = start - end;
-  // Rated (uncalibrated) prediction, so the ratio does not compound earlier corrections.
-  const predicted = trip.assessed_used_percentage;
+  // The modelled prediction without the learned ratio, so corrections do not compound.
+  const predicted =
+    trip.assessed_modelled_percentage ?? trip.assessed_used_percentage;
   return {
     trip_id: trip.id,
     vehicle_id: trip.vehicle_id,
@@ -354,6 +468,7 @@ export function recordOutcome(
     start_percentage: start,
     actual_end_percentage: end,
     predicted_used_percentage: round(predicted),
+    modelled_used_percentage: round(predicted, 2),
     actual_used_percentage: round(actual),
     error_percentage_points: round(actual - predicted),
     consumption_ratio:

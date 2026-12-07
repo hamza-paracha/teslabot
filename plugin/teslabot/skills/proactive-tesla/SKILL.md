@@ -27,7 +27,7 @@ For opted-in checks, supply `delivery` with the user's IANA `time_zone`, quiet-h
 
 When the user gives a place and asks whether the car can make it, confirm the origin and resolve ambiguous destinations. Use the host's authorized driving-route tool to obtain the outbound distance and, ideally, a separate return route. Do not use straight-line distance. Ask for the starting city/location if it is unavailable; do not share precise Tesla coordinates with another service without permission.
 
-Call `tesla_plan_trip` with the destination label, confirmed origin, route source, ordered `legs` (one per stop, each with its routed driving distance) and `return_distance_km` when the user is coming back. Keep the returned `trip_id` for the rest of the conversation. On every follow-up, pass that `trip_id` with only what changed:
+Call `tesla_plan_trip` with the destination label, confirmed origin, route source, ordered `legs` (one per stop, each with its routed driving distance and `duration_minutes`), `return_distance_km` when the user is coming back, and `outside_temperature_c` from the forecast for the time of the drive when you have one. Keep the returned `trip_id` for the rest of the conversation. On every follow-up, pass that `trip_id` with only what changed:
 
 - an added stop means new `legs` from the routing tool;
 - a different reserve means `reserve_percentage`;
@@ -38,6 +38,7 @@ Answer from the response:
 - the battery left after each leg and at the end;
 - `minimum_departure_percentage`, the lowest charge to leave with and still keep the reserve;
 - the shortfall;
+- `margin`: when it is `tight`, say the trip clears the reserve on the expected estimate only, and give `cautious_final_percentage`;
 - with charging details, `minutes_needed_for_reserve` and what the window gets the user.
 
 Turn this into a recommendation: “Plug in for about 45 minutes before you leave,” or “30 minutes gets you to 34%, about 20 km more, but you'd still be short.” If `charge_limit_must_be_raised` is true, say the limit has to be raised in the Tesla app; this tool cannot change it. Missing or stale data cannot support a confident yes.
