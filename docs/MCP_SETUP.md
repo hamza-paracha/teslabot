@@ -67,12 +67,16 @@ For “How's the car?”, use `tesla_get_snapshot`. Report stale data as last kn
 For “Can I make it there and back?”, resolve a confirmed origin and route with an authorized driving-route tool first. Then call `tesla_plan_trip` with ordered `legs` (one per stop) and optionally `return_distance_km`. It returns a `trip_id`; on follow-ups (“What if I stop in Mississauga?”, “I can leave with 20% to spare?”, “I have 30 minutes to plug in”) pass the `trip_id` plus only what changed. Omitted fields are kept, `legs` replaces the route, and `null` clears `return_distance_km` or `charging`. The response gives:
 
 - arrival percentage after every leg and the final percentage;
+- `cautious_final_percentage` and `margin` (`comfortable` or `tight`): where the trip ends if it runs as far over the estimate as one recorded trip in five did;
+- `conditions`: the temperature used, where it came from, and the factor applied on top of Tesla's rated use;
 - `minimum_departure_percentage` for the chosen reserve, and the shortfall;
 - with `charging` (usable capacity, charger power, optional `available_minutes`): minutes needed, and what that window gets you, capped at the car's charge limit.
 
+Pass `outside_temperature_c` from a weather tool and `duration_minutes` per leg from the routing tool so the estimate accounts for heating, cooling and speed; without a forecast the car's own outside sensor is used. [How the model was fitted and scored](ENERGY_MODEL.md).
+
 A plan without legs returns `route_required` without a Tesla request. Trips are stored encrypted, up to 20 per vehicle for 30 days.
 
-After driving, `tesla_record_trip_outcome` compares predicted and actual battery use. It uses the percentage the user reports, or a fresh reading if they don't. Once three comparable trips exist, later plans apply the median ratio of actual to predicted use. It is applied only when it makes estimates more conservative (factor ≥ 1, capped at 2).
+After driving, `tesla_record_trip_outcome` compares predicted and actual battery use. It uses the percentage the user reports, or a fresh reading if they don't. Once three comparable trips exist, later plans apply the median ratio of actual to modelled use (0.5 to 2). The ratio can pull the weather correction back for a car that does better than the model, but an estimate never drops below Tesla's rated use.
 
 `tesla_schedule_briefings` hands opted-in upcoming drives (event id, title, departure time, distance) to the server-side alert runner described in [proactive setup](PROACTIVE_PLUGIN.md). Re-sending an event with a new time moves its check; `cancelled: true` removes it.
 

@@ -10,21 +10,21 @@ After `npm ci` (Node.js 22+), run:
 npm run demo
 ```
 
-**Proof:** [Telemetry replay](docs/VERIFICATION.md#without-a-tesla) · [Benchmarks](docs/BENCHMARKS.md) · [Demo tests](tests/demo.test.ts)
+**Proof:** [Telemetry replay](docs/VERIFICATION.md#without-a-tesla) · [Benchmarks](docs/BENCHMARKS.md) · [Energy model](docs/ENERGY_MODEL.md) · [Demo tests](tests/demo.test.ts)
 
 Terminal excerpt from a **synthetic** run: one saved trip through MCP, then a separate telemetry batch with an injected local D1 write failure. No Tesla, credentials, or real location required.
 
 ```text
   Phase: Healthy
      upstream   2 Tesla request(s): 1 vehicle_data, 1 vehicle state, 0 wake/command
-     answer     within_reserve: leave with 71% → Office 51.2% → Return to Home 31.4%
+     answer     within_reserve: leave with 71% → Office 47.5% → Return to Home 24.1%
   Phase: Asleep
      reading    observed 2026-11-25T00:02:37.347Z (3 h old) · cache_hit=true · stale=true · refresh_error=vehicle_asleep
      upstream   1 Tesla request(s): 0 vehicle_data, 1 vehicle state, 0 wake/command
      answer     withheld (insufficient_fresh_data)
   Phase: Recovered
      upstream   2 Tesla request(s): 1 vehicle_data, 1 vehicle state, 0 wake/command
-     answer     within_reserve: leave with 69% → Office 49.8% → Return to Home 30.5%
+     answer     within_reserve: leave with 69% → Office 46.2% → Return to Home 23.4%
   Phase: Telemetry write failure and retry
      ingest     HTTP 503 · committed 1 record(s) · failed accounts: 1 · driver battery: not stored
      redeliver  same Idempotency-Key → HTTP 200 · committed 1 record(s) · driver battery: 63%
@@ -35,7 +35,7 @@ Terminal excerpt from a **synthetic** run: one saved trip through MCP, then a se
 
 “Can I make the round trip and get home with 30%?” · “Did I leave a window open?” · “What changed since I last checked?”
 
-There are 8 tools, and none of them can control the car. One `tesla_get_snapshot` call covers battery, charging, climate, doors/windows, tires, location, attention items and changes between readings. `tesla_plan_trip` keeps a trip across follow-up questions: add a stop, change the reserve, ask how long you'd need to plug in. It works backward to the lowest charge you can leave with. The others cover vehicle selection, history, recording how a planned trip actually went, scheduling departure briefings, charging cost and departure planning. The [full tool list and setup](docs/MCP_SETUP.md) are in the docs.
+There are 8 tools, and none of them can control the car. One `tesla_get_snapshot` call covers battery, charging, climate, doors/windows, tires, location, attention items and changes between readings. `tesla_plan_trip` keeps a trip across follow-up questions: add a stop, change the reserve, ask how long you'd need to plug in. It works backward to the lowest charge you can leave with, and scales the estimate for outside temperature and speed with a [model fitted and scored on 431 recorded EV trips](docs/ENERGY_MODEL.md). The others cover vehicle selection, history, recording how a planned trip actually went, scheduling departure briefings, charging cost and departure planning. The [full tool list and setup](docs/MCP_SETUP.md) are in the docs.
 
 ## The proactive part
 

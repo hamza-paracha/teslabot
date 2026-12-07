@@ -407,8 +407,8 @@ async function journey(location: boolean) {
     );
     r = await tool(assistant, "tesla_plan_trip", {
       trip_id: trip.trip_id,
-      legs: [{ to: "Collingwood", distance_km: 75 }],
-      return_distance_km: 75,
+      legs: [{ to: "Collingwood", distance_km: 65 }],
+      return_distance_km: 65,
       reserve_percentage: 10,
       charging: null,
     });
