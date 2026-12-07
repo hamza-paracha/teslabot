@@ -99,6 +99,9 @@
             <article>
               <h3>Battery</h3>
               <strong id="battery">—</strong>
+              <div class="bar" aria-hidden="true">
+                <span id="battery-bar"></span><i id="battery-limit" hidden></i>
+              </div>
             </article>
             <article>
               <h3>Estimated range</h3>
@@ -121,6 +124,18 @@
             <summary>Read-only observation</summary>
             <pre id="observation"></pre>
           </details>
+        </section>
+        <section id="trips" hidden>
+          <h2>Trips</h2>
+          <p>
+            Trips your assistant planned for this car, as last assessed. Each
+            bar runs from the charge you would leave with to the estimated
+            charge on arrival; the mark is your reserve.
+          </p>
+          <ul id="trip-list" class="rows"></ul>
+          <h3 id="accuracy-title" hidden>Estimate against what the car used</h3>
+          <ul id="outcome-list" class="rows"></ul>
+          <p id="accuracy" class="hint"></p>
         </section>
         <section>
           <h2>Observation preferences</h2>

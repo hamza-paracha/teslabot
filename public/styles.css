@@ -233,3 +233,47 @@ details summary {
 #invite + h2 {
   margin-top: 40px;
 }
+.bar {
+  position: relative;
+  height: 6px;
+  margin: 10px 0 6px;
+  background: #26342b;
+  border-radius: 3px;
+}
+.bar span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--lime);
+  border-radius: 3px;
+}
+.bar i {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: 14px;
+  background: var(--ink);
+}
+.bar.short span {
+  background: #f0a35e;
+}
+.bar.estimate span {
+  background: #657361;
+}
+.rows {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 24px;
+  max-width: 640px;
+}
+.rows li {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.rows strong,
+.rows .hint {
+  display: block;
+}
+.rows .hint {
+  color: var(--muted);
+  margin-top: 4px;
+}
