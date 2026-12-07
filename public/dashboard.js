@@ -114,6 +114,8 @@ async function status() {
   )
     resetObservation();
   connection = s;
+  if (s.connected && s.vehicle_selected) loadTrips().catch(() => {});
+  else $("trips").hidden = true;
   $("login").hidden = true;
   $("dashboard").hidden = false;
   $("connection").textContent = s.connected
@@ -418,6 +420,128 @@ $("select").onclick = () =>
       "Vehicle selected. You can now request battery data in the dashboard or through your agent.",
     );
   });
+const element = (tag, className, text) => {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+};
+// A 0-100% track with one filled span and optional marks, each [left %, class].
+function track(from, to, marks = [], className = "") {
+  const bar = element("div", "bar " + className);
+  const fill = element("span");
+  fill.style.left = Math.max(0, Math.min(from, to)) + "%";
+  fill.style.width = Math.min(100, Math.abs(from - to)) + "%";
+  bar.append(fill);
+  for (const [left, name] of marks) {
+    const mark = element("i", name);
+    mark.style.left = Math.max(0, Math.min(100, left)) + "%";
+    bar.append(mark);
+  }
+  return bar;
+}
+const one = (value) => Math.round(value * 10) / 10;
+
+async function loadTrips() {
+  const { trips, outcomes } = await api("/api/trips");
+  const driven = new Set(outcomes.map((outcome) => outcome.trip_id));
+  $("trips").hidden = !trips.length && !outcomes.length;
+  $("trip-list").replaceChildren(
+    ...trips
+      .filter((trip) => !driven.has(trip.id))
+      .reverse()
+      .map((trip) => {
+        const stops = [trip.origin, ...trip.legs.map((leg) => leg.to)]
+          .filter(Boolean)
+          .join(" → ");
+        const km =
+          trip.legs.reduce((sum, leg) => sum + leg.distance_km, 0) +
+          (trip.return_distance_km ?? 0);
+        const start = trip.assessed_start_percentage;
+        const used =
+          trip.assessed_modelled_percentage ?? trip.assessed_used_percentage;
+        const item = element("li");
+        item.append(
+          element(
+            "strong",
+            "",
+            (trip.destination || stops || "Trip") +
+              (trip.return_distance_km ? " and back" : ""),
+          ),
+          element(
+            "span",
+            "hint",
+            [
+              stops,
+              one(km) + " km",
+              trip.outside_temperature_c == null
+                ? null
+                : trip.outside_temperature_c + "° outside",
+            ]
+              .filter(Boolean)
+              .join(" · "),
+          ),
+        );
+        if (start == null || used == null) {
+          item.append(
+            element("span", "hint", "Not assessed yet: no fresh reading."),
+          );
+          return item;
+        }
+        const end = Math.max(0, start - used);
+        const short = end < trip.reserve_percentage;
+        item.append(
+          track(
+            start,
+            end,
+            [[trip.reserve_percentage, "reserve"]],
+            short ? "short" : "",
+          ),
+          element(
+            "span",
+            "hint",
+            start <= used
+              ? `Leave with ${one(start)}%: not enough to arrive without charging.`
+              : `Leave with ${one(start)}%, arrive with about ${one(end)}%` +
+                  (short
+                    ? `, below the ${trip.reserve_percentage}% reserve.`
+                    : `, above the ${trip.reserve_percentage}% reserve.`),
+          ),
+        );
+        return item;
+      }),
+  );
+  $("accuracy-title").hidden = !outcomes.length;
+  $("outcome-list").replaceChildren(
+    ...outcomes
+      .slice(-8)
+      .reverse()
+      .map((outcome) => {
+        const item = element("li");
+        const error = outcome.error_percentage_points;
+        item.append(
+          element(
+            "span",
+            "hint",
+            `${outcome.recorded_at.slice(0, 10)} · ${outcome.distance_km} km · estimated ${outcome.predicted_used_percentage}%, used ${outcome.actual_used_percentage}% (${error > 0 ? "+" : ""}${error} points)` +
+              (outcome.charged_during_trip ? " · charged on the way" : ""),
+          ),
+          track(0, outcome.predicted_used_percentage, [], "estimate"),
+          track(
+            0,
+            outcome.actual_used_percentage,
+            [],
+            error > 0 ? "short" : "",
+          ),
+        );
+        return item;
+      }),
+  );
+  $("accuracy").textContent = outcomes.length
+    ? `Average miss over ${outcomes.length} recorded trip${outcomes.length > 1 ? "s" : ""}: ${one(outcomes.reduce((sum, item) => sum + Math.abs(item.error_percentage_points), 0) / outcomes.length)} points of battery.`
+    : "";
+}
+
 $("refresh").onclick = () =>
   action(async () => {
     const context = await api("/api/vehicle/context");
@@ -431,6 +555,9 @@ $("refresh").onclick = () =>
     }
     $("battery").textContent =
       d.battery.percentage == null ? "Unavailable" : d.battery.percentage + "%";
+    $("battery-bar").style.width = (d.battery.percentage ?? 0) + "%";
+    $("battery-limit").hidden = d.charging.limit_percentage == null;
+    $("battery-limit").style.left = (d.charging.limit_percentage ?? 0) + "%";
     $("range").textContent =
       d.battery.range_km == null
         ? "Unavailable"
