@@ -13,6 +13,7 @@
     "smoke:workerd": "tsx scripts/workerd-smoke.ts",
     "demo": "tsx scripts/demo.ts",
     "bench": "tsx scripts/bench.ts",
+    "evidence:live": "tsx scripts/live-evidence.ts",
     "telemetry:replay": "tsx scripts/telemetry-replay.ts",
     "sandbox": "tsx scripts/sandbox.ts",
     "partner": "tsx scripts/register-partner.ts",

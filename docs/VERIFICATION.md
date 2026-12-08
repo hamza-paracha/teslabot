@@ -49,6 +49,42 @@ This verifies health, exact public-key matching, blocked unauthenticated sensiti
 
 With the private MCP configuration supplied securely, `npm run plugin:verify` launches the built stdio MCP server and lists authorized vehicles through the real backend. That can contact Tesla. It does not wake or control the vehicle. Never run it as part of uncredentialed CI, and never commit the configuration.
 
+### Record live evidence
+
+These opt-in checks target a deployed Worker connected to a real Tesla. The
+existing mocked tests and benchmark still run independently. Set `TESLABOT_URL`
+and load the account's `TESLABOT_MCP_TOKEN` into your environment from your
+secret store. Supply `TESLABOT_OPERATOR_TOKEN` for the same account for the
+burst check. Do not paste credentials into the command or publish them.
+
+```sh
+npm run evidence:live -- telemetry --wait-seconds 90
+npm run evidence:live -- fleet-burst --callers 10
+```
+
+- **Telemetry:** Reads cached observations and cached relay status, without
+  contacting Tesla. Passes when both the relay's receipt time and a non-location
+  section's source time advance for the selected vehicle and the newer reading
+  is fresh. Run while the configured vehicle is already sending telemetry.
+  A static cached reading, stale data, or Fleet API data alone are not
+  evidence of a live stream.
+- **Fleet burst:** Pause other readers for this account, let the cache expire
+  naturally, and run while the vehicle is already online. The script sends one
+  concurrent burst to the hosted MCP snapshot tool. It requires one fresh
+  Fleet API observation, the remaining reads hitting that same observation,
+  and exactly one metadata and one data reservation in the Worker counters.
+  The reads can consume Tesla API budget and refresh expired OAuth tokens;
+  they do not clear the cache, wake the car, or send vehicle commands.
+
+Successful output contains counts and timing only, not vehicle identifiers,
+readings, locations, tokens, or response bodies. The script fails instead of
+reporting a pass if the conditions are not met. A burst shows observed request
+sharing for one account in one run, not Tesla billing, production p95, or a
+before/after improvement. For an actual latency comparison, repeat on both
+versions under comparable conditions and report the sample size and setup.
+The report gives the individual read durations rather than a percentile from
+a single burst.
+
 ## Deployment acceptance checklist
 
 For each installation:
